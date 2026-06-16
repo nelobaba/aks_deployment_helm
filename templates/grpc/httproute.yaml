@@ -1,0 +1,46 @@
+{{- if .Values.grpcService.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: grpc-app-redirect
+  namespace: {{ .Values.namespaces.grpc }}
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: demo-gateway
+      namespace: {{ .Values.namespaces.demo }}
+      sectionName: grpc-http
+  hostnames:
+    - {{ .Values.ingress.grpcHostname | quote }}
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: grpc-user-service
+  namespace: {{ .Values.namespaces.grpc }}
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: demo-gateway
+      namespace: {{ .Values.namespaces.demo }}
+      sectionName: grpc-https
+  hostnames:
+    - {{ .Values.ingress.grpcHostname | quote }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /user.v1.UserService/
+      backendRefs:
+        - name: {{ .Values.grpcService.name }}
+          port: {{ .Values.grpcService.service.grpcPort }}
+{{- end }}

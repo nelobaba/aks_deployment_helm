@@ -1,0 +1,34 @@
+{{- if and .Values.grpcService.enabled .Values.netapp.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: netapp-resumes-pv
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .Values.netapp.capacity }}
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: {{ .Values.netapp.nfsServer | quote }}
+    path: {{ .Values.netapp.nfsPath | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: netapp-resumes-pvc
+  namespace: {{ .Values.namespaces.grpc }}
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: {{ .Values.netapp.capacity }}
+  volumeName: netapp-resumes-pv
+  storageClassName: ""
+{{- end }}

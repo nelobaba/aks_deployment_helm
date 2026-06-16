@@ -1,0 +1,40 @@
+{{- if .Values.demoWeb.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.demoWeb.name }}
+  namespace: {{ .Values.namespaces.demo }}
+  labels:
+    app: {{ .Values.demoWeb.name }}
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Values.demoWeb.name }}
+  ports:
+    - name: http
+      port: {{ .Values.demoWeb.service.port }}
+      targetPort: {{ .Values.demoWeb.service.targetPort }}
+      protocol: TCP
+{{- end }}
+{{- if .Values.demoApi.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.demoApi.name }}
+  namespace: {{ .Values.namespaces.demo }}
+  labels:
+    app: {{ .Values.demoApi.name }}
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Values.demoApi.name }}
+  ports:
+    - name: http
+      port: {{ .Values.demoApi.service.port }}
+      targetPort: {{ .Values.demoApi.service.targetPort }}
+      protocol: TCP
+{{- end }}

@@ -1,0 +1,85 @@
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Values.demoWeb.name }}
+  namespace: {{ .Values.namespaces.demo }}
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      app: {{ .Values.demoWeb.name }}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: cilium
+      toPorts:
+        - ports:
+            - port: {{ .Values.demoWeb.port | quote }}
+              protocol: TCP
+          rules:
+            http:
+              - method: ".*"
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app: {{ .Values.demoApi.name }}
+            k8s:io.kubernetes.pod.namespace: {{ .Values.namespaces.demo }}
+      toPorts:
+        - ports:
+            - port: {{ .Values.demoApi.port | quote }}
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Values.demoApi.name }}
+  namespace: {{ .Values.namespaces.demo }}
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      app: {{ .Values.demoApi.name }}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app: {{ .Values.demoWeb.name }}
+            k8s:io.kubernetes.pod.namespace: {{ .Values.namespaces.demo }}
+      toPorts:
+        - ports:
+            - port: {{ .Values.demoApi.port | quote }}
+              protocol: TCP
+          rules:
+            http:
+              - method: GET
+                path: /api/health
+              - method: GET
+                path: /api/info
+              - method: GET
+                path: /api/items
+              - method: GET
+                path: /api/items/.*
+              - method: POST
+                path: /api/echo
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+{{- end }}

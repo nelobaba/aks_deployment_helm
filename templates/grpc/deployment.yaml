@@ -1,0 +1,108 @@
+{{- if .Values.grpcService.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.grpcService.name }}
+  namespace: {{ .Values.namespaces.grpc }}
+  labels:
+    app: {{ .Values.grpcService.name }}
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.grpcService.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.grpcService.name }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.grpcService.name }}
+        azure.workload.identity/use: "true"
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: grpc-app
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: {{ .Values.grpcService.name }}
+      containers:
+        - name: {{ .Values.grpcService.name }}
+          image: {{ include "aks-deployment.grpcImage" . }}
+          imagePullPolicy: {{ .Values.grpcService.image.pullPolicy }}
+          ports:
+            - name: grpc
+              containerPort: {{ .Values.grpcService.grpcPort }}
+              protocol: TCP
+            - name: http
+              containerPort: {{ .Values.grpcService.httpPort }}
+              protocol: TCP
+          env:
+            - name: AZURE_STORAGE_CONTAINER
+              value: {{ .Values.grpcService.env.azureStorageContainer | quote }}
+            - name: AZURE_NETAPP_MOUNT_PATH
+              value: {{ .Values.grpcService.env.azureNetappMountPath | quote }}
+            - name: APP_VERSION
+              value: {{ .Values.global.imageTag | quote }}
+          envFrom:
+            - secretRef:
+                name: grpc-app-kv-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 1001
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: {{ .Values.grpcService.httpPort }}
+            initialDelaySeconds: 60
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: {{ .Values.grpcService.httpPort }}
+            initialDelaySeconds: 45
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.grpcService.resources | nindent 12 }}
+          volumeMounts:
+            - name: secrets-store
+              mountPath: /mnt/secrets-store
+              readOnly: true
+            {{- if .Values.netapp.enabled }}
+            - name: netapp
+              mountPath: {{ .Values.grpcService.env.azureNetappMountPath }}
+            {{- end }}
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: secrets-store
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: grpc-app-secrets
+        {{- if .Values.netapp.enabled }}
+        - name: netapp
+          persistentVolumeClaim:
+            claimName: netapp-resumes-pvc
+        {{- end }}
+        - name: tmp
+          emptyDir: {}
+{{- end }}

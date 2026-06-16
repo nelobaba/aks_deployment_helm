@@ -1,0 +1,114 @@
+# Global settings
+global:
+  acrRegistry: "manoutechacrdemo.azurecr.io"
+  imageTag: "latest"
+  subscriptionId: ""
+  dnsResourceGroup: ""
+  dnsZoneName: "manou-tech.com"
+
+# Namespace settings
+namespaces:
+  demo: demo
+  grpc: demo-grpc
+
+# Demo Web (nginx) settings
+demoWeb:
+  enabled: true
+  name: demo-web
+  image:
+    repository: demo-app-web
+    pullPolicy: IfNotPresent
+  replicas: 2
+  port: 8080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  service:
+    port: 80
+    targetPort: 8080
+
+# Demo API (Node.js Express) settings
+demoApi:
+  enabled: true
+  name: demo-api
+  image:
+    repository: demo-app-api
+    pullPolicy: IfNotPresent
+  replicas: 2
+  port: 8080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  env:
+    nodeEnv: production
+  service:
+    port: 8080
+    targetPort: 8080
+
+# gRPC User Service (Java) settings
+grpcService:
+  enabled: true
+  name: grpc-user-service
+  image:
+    repository: grpc-user-service
+    pullPolicy: IfNotPresent
+  replicas: 2
+  grpcPort: 50051
+  httpPort: 8080
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 512Mi
+  env:
+    azureStorageContainer: resumes
+    azureNetappMountPath: /mnt/netapp
+  service:
+    grpcPort: 50051
+    httpPort: 8080
+
+# Workload Identity client IDs
+workloadIdentity:
+  appClientId: ""
+  grpcClientId: ""
+  certManagerClientId: ""
+
+# Azure Key Vault
+keyVault:
+  name: "kv-demo-app"
+  tenantId: ""
+
+# Hostnames for gateway and cert
+ingress:
+  appHostname: "app.manou-tech.com"
+  grpcHostname: "grpc.manou-tech.com"
+
+# cert-manager / Let's Encrypt
+certManager:
+  acmeEmail: "manoutechconsulting@gmail.com"
+  clusterIssuerName: letsencrypt-prod
+  environment: production  # production | staging
+
+# Azure NetApp Files
+netapp:
+  enabled: true
+  nfsServer: ""        # ANF NFS mount target IP
+  nfsPath: ""          # NFS export path (e.g. /resumes)
+  capacity: 100Gi
+
+# Network policies
+networkPolicy:
+  enabled: true
+
+# Image pull secret (optional)
+imagePullSecrets: []

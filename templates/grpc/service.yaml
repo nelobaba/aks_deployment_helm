@@ -1,0 +1,25 @@
+{{- if .Values.grpcService.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.grpcService.name }}
+  namespace: {{ .Values.namespaces.grpc }}
+  labels:
+    app: {{ .Values.grpcService.name }}
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Values.grpcService.name }}
+  ports:
+    - name: grpc
+      port: {{ .Values.grpcService.service.grpcPort }}
+      targetPort: {{ .Values.grpcService.grpcPort }}
+      protocol: TCP
+      appProtocol: kubernetes.io/h2c
+    - name: http
+      port: {{ .Values.grpcService.service.httpPort }}
+      targetPort: {{ .Values.grpcService.httpPort }}
+      protocol: TCP
+      appProtocol: http
+{{- end }}

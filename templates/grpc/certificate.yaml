@@ -1,0 +1,16 @@
+{{- if .Values.grpcService.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: grpc-app-tls
+  namespace: {{ .Values.namespaces.demo }}
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  secretName: grpc-app-tls
+  issuerRef:
+    name: {{ .Values.certManager.clusterIssuerName }}
+    kind: ClusterIssuer
+  dnsNames:
+    - {{ .Values.ingress.grpcHostname | quote }}
+{{- end }}

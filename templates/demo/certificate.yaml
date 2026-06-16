@@ -1,0 +1,14 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: demo-app-tls
+  namespace: {{ .Values.namespaces.demo }}
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  secretName: demo-app-tls
+  issuerRef:
+    name: {{ .Values.certManager.clusterIssuerName }}
+    kind: ClusterIssuer
+  dnsNames:
+    - {{ .Values.ingress.appHostname | quote }}

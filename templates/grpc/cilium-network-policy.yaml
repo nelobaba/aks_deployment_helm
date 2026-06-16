@@ -1,0 +1,37 @@
+{{- if and .Values.grpcService.enabled .Values.networkPolicy.enabled }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Values.grpcService.name }}
+  namespace: {{ .Values.namespaces.grpc }}
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      app: {{ .Values.grpcService.name }}
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: {{ .Values.grpcService.grpcPort | quote }}
+              protocol: TCP
+  egress:
+    - toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+{{- end }}

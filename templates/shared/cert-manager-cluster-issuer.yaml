@@ -1,0 +1,25 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.certManager.clusterIssuerName }}
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  acme:
+    email: {{ .Values.certManager.acmeEmail }}
+    {{- if eq .Values.certManager.environment "production" }}
+    server: https://acme-v02.api.letsencrypt.org/directory
+    {{- else }}
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    {{- end }}
+    privateKeySecretRef:
+      name: letsencrypt-{{ .Values.certManager.environment }}-account-key
+    solvers:
+      - dns01:
+          azureDNS:
+            subscriptionID: {{ .Values.global.subscriptionId | quote }}
+            resourceGroupName: {{ .Values.global.dnsResourceGroup | quote }}
+            hostedZoneName: {{ .Values.global.dnsZoneName | quote }}
+            environment: AzurePublicCloud
+            managedIdentity:
+              clientID: {{ .Values.workloadIdentity.certManagerClientId | quote }}

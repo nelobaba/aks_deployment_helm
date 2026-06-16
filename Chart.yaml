@@ -1,0 +1,14 @@
+apiVersion: v2
+name: aks-deployment
+description: AKS deployment for demo web/API app and Java gRPC user service with Cilium gateway, cert-manager, and Azure Workload Identity
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - aks
+  - azure
+  - grpc
+  - cilium
+  - workload-identity
+maintainers:
+  - name: numunna

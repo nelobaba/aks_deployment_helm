@@ -1,0 +1,173 @@
+{{- if .Values.demoWeb.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.demoWeb.name }}
+  namespace: {{ .Values.namespaces.demo }}
+  labels:
+    app: {{ .Values.demoWeb.name }}
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.demoWeb.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.demoWeb.name }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.demoWeb.name }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: {{ .Values.demoWeb.name }}
+      containers:
+        - name: {{ .Values.demoWeb.name }}
+          image: {{ include "aks-deployment.demoWebImage" . }}
+          imagePullPolicy: {{ .Values.demoWeb.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.demoWeb.port }}
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 101
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.demoWeb.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.demoWeb.port }}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.demoWeb.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}
+{{- if .Values.demoApi.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.demoApi.name }}
+  namespace: {{ .Values.namespaces.demo }}
+  labels:
+    app: {{ .Values.demoApi.name }}
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.demoApi.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.demoApi.name }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.demoApi.name }}
+        azure.workload.identity/use: "true"
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: demo-app
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: {{ .Values.demoApi.name }}
+      containers:
+        - name: {{ .Values.demoApi.name }}
+          image: {{ include "aks-deployment.demoApiImage" . }}
+          imagePullPolicy: {{ .Values.demoApi.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.demoApi.port }}
+              protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .Values.demoApi.port | quote }}
+            - name: NODE_ENV
+              value: {{ .Values.demoApi.env.nodeEnv | quote }}
+            - name: APP_VERSION
+              value: {{ .Values.global.imageTag | quote }}
+          envFrom:
+            - secretRef:
+                name: demo-app-kv-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 1001
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: {{ .Values.demoApi.port }}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: {{ .Values.demoApi.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.demoApi.resources | nindent 12 }}
+          volumeMounts:
+            - name: secrets-store
+              mountPath: /mnt/secrets-store
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: secrets-store
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: demo-app-secrets
+        - name: tmp
+          emptyDir: {}
+{{- end }}

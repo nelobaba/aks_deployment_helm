@@ -1,0 +1,52 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: demo-gateway
+  namespace: {{ .Values.namespaces.demo }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.certManager.clusterIssuerName }}
+    external-dns.alpha.kubernetes.io/hostname: {{ .Values.ingress.appHostname }}
+    external-dns.alpha.kubernetes.io/ttl: "300"
+  labels:
+    {{- include "aks-deployment.labels" . | nindent 4 }}
+spec:
+  gatewayClassName: cilium
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: {{ .Values.ingress.appHostname | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: demo-app-tls
+            namespace: {{ .Values.namespaces.demo }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: http
+      protocol: HTTP
+      port: 80
+      hostname: {{ .Values.ingress.appHostname | quote }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: grpc-https
+      protocol: HTTPS
+      port: 443
+      hostname: {{ .Values.ingress.grpcHostname | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: grpc-app-tls
+            namespace: {{ .Values.namespaces.demo }}
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: grpc-http
+      protocol: HTTP
+      port: 80
+      hostname: {{ .Values.ingress.grpcHostname | quote }}
+      allowedRoutes:
+        namespaces:
+          from: All
